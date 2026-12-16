@@ -49,3 +49,113 @@ broker <порт> [--queue-limit 100]
 ## Что демонстрирует
 
 Сокеты, многопоточность сервера, синхронизацию общего состояния, ограниченные очереди и обработку медленных клиентов.
+
+## Сборка и запуск
+
+Требования: любой компилятор D2 — DMD 2.090+ или LDC 1.20+ (проверка: `dmd --version`).
+Используется только стандартная библиотека (Phobos + druntime), сторонних пакетов нет.
+
+Сборка из каталога задачи:
+
+```
+dmd -O -release -of=broker.exe src\broker.d
+dmd -O -release -of=demo.exe   src\demo.d
+```
+
+`src\broker.d` — сам сервер. `src\demo.d` — маленький демонстрационный клиент: он
+проигрывает сценарий из постановки на двух соединениях (A подписывается, B публикует)
+и печатает обе стороны диалога; для работы сервера он не нужен.
+Файлы `broker.exe` и `demo.exe` — артефакты сборки, в репозитории они не хранятся.
+
+Запуск сервера:
+
+```
+.\broker.exe 5555
+.\broker.exe 5555 --queue-limit 10
+```
+
+Порт обязателен (1..65535). `--queue-limit` — размер очереди на одного клиента
+(1..1000000, по умолчанию 100); допустима и форма `--queue-limit=10`.
+Коды возврата: `0` — штатная остановка, `1` — не удалось занять порт,
+`2` — неверные аргументы. Остановка — `Ctrl+C`: сервер закрывает все сокеты
+и печатает итоговую статистику.
+
+На Linux/macOS команды те же, но без `.exe` (и с `/` в путях):
+`dmd -O -release -of=broker src/broker.d`, запуск `./broker 5555`.
+
+Запуск демонстрационного клиента (сервер должен уже работать на том же порту):
+
+```
+.\demo.exe 5555
+```
+
+## Пример запуска
+
+Терминал 1 — сервер:
+
+```
+> .\broker.exe 5555
+broker listening on port 5555, queue limit 100 (Ctrl+C to stop)
+client #1 connected from 127.0.0.1:52344 (1 online)
+client #1 subscribed news
+client #2 connected from 127.0.0.1:52348 (2 online)
+client #2 published to news, delivered 1
+client #1 subscribed sports
+client #1 unsubscribed sports
+client #2 published to sports, delivered 0
+client #2 disconnected: client quit (1 online)
+client #1 disconnected: client quit (0 online)
+```
+
+Терминал 2 — сценарий из постановки на двух соединениях (`.\demo.exe 5555`):
+
+```
+A> SUB news
+A< OK subscribed news
+B> PUB news hello
+B< OK delivered 1
+A< MSG news hello
+A> SUB sports
+A< OK subscribed sports
+B> LIST
+B< news 1 sports 1 OK
+A> UNSUB sports
+A< OK unsubscribed sports
+B> PUB sports hi
+B< OK delivered 0
+B> QUIT
+B< BYE
+A> QUIT
+A< BYE
+```
+
+Остановка сервера по `Ctrl+C` (в терминале 1):
+
+```
+^C
+final: clients=0 topics=0 published=2 delivered=1 slow=0
+broker stopped
+```
+
+Раз в 5 секунд сервер сам печатает строку статистики, например
+`stats: clients=2 topics=1 published=2 delivered=1 slow=0`.
+
+Проверка аргументов (код возврата 2):
+
+```
+> .\broker.exe 0
+error: port must be in 1..65535
+usage: broker <port> [--queue-limit N]
+```
+
+Медленный подписчик воспроизводится так: сервер запускается с маленькой очередью
+(`.\broker.exe 5555 --queue-limit 4`), клиент подписывается и перестаёт читать
+из сокета, после чего другой клиент публикует в эту тему больше сообщений, чем
+влезает в очередь. Сервер печатает `client #N is slow: queue limit 4 exceeded,
+disconnecting`, клиент получает `ERR slow consumer: queue limit 4 exceeded`,
+соединение закрывается; остальные подписчики продолжают получать сообщения.
+
+> Примечание: в окружении, где готовился этот ответ, компилятор D не установлен
+> (`Get-Command dmd` ничего не нашёл), поэтому сборка и запуск не выполнялись.
+> Вывод выше — ожидаемый: он получен из кода (`src/broker.d`, `src/demo.d`) и
+> соответствует формату всех печатаемых строк и порядку ответов протокола.

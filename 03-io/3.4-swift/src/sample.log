@@ -1,0 +1,5 @@
+[12:01:01] INFO   app: starting
+[12:01:02] DEBUG  config: loaded 12 keys
+[12:01:03] WARN   disk: usage 84%
+[12:01:07] ERROR  db: connection reset
+[12:01:09] INFO   app: ready

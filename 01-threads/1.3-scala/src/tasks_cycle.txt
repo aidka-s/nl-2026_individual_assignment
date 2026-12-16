@@ -1,0 +1,4 @@
+# граф с циклом: a -> c -> b -> a
+name: a, deps: c, time: 10
+name: b, deps: a, time: 10
+name: c, deps: b, time: 10

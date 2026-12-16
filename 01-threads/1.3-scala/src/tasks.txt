@@ -1,0 +1,4 @@
+name: compile-core, deps: , time: 200
+name: compile-ui, deps: compile-core, time: 300
+name: test, deps: compile-core, time: 150
+name: package, deps: compile-ui, test, time: 100

@@ -44,3 +44,100 @@ lines=18432 shown=214 hidden=18218 reopened=1
 ## Что демонстрирует
 
 Работу с файловым вводом-выводом и позиционированием, обработку роста и ротации файла, потоковую обработку строк, аккуратное завершение по сигналу.
+
+## Сборка и запуск
+
+Требования: Swift 5.5 или новее, компилятор `swiftc` в `PATH`. Сторонние пакеты
+не нужны: используются только Foundation и стандартная библиотека.
+
+Windows (PowerShell); бинарник собирается во временный каталог, чтобы в
+репозитории не появлялись артефакты сборки:
+
+```powershell
+swiftc -O src\logwatch.swift -o "$env:TEMP\logwatch.exe"
+& "$env:TEMP\logwatch.exe" src\sample.log --level ERROR --no-color
+```
+
+Linux / macOS:
+
+```sh
+swiftc -O src/logwatch.swift -o /tmp/logwatch
+/tmp/logwatch src/sample.log --level ERROR --no-color
+```
+
+Запуск без отдельной сборки (режим интерпретатора, Swift 5.5+):
+
+```sh
+swift src/logwatch.swift /var/log/app.log --level ERROR --follow --no-color
+```
+
+Коды возврата: 0 — штатное завершение (в том числе по Ctrl+C), 1 — неверные
+аргументы, 2 — файл не найден или недоступен для чтения. Сообщения об ошибках
+выводятся в stderr; ошибка в аргументах сопровождается справкой.
+
+## Пример запуска
+
+В каталоге `src` лежит демонстрационный лог `src/sample.log` (5 строк). Скопируем
+его во временный файл, чтобы не менять репозиторий, и запустим программу так же,
+как в примере из постановки — с фильтром по уровню и слежением:
+
+```sh
+cp src/sample.log /tmp/app.log
+/tmp/logwatch /tmp/app.log --level ERROR --follow --no-color
+```
+
+Сразу после старта выводится единственная подходящая строка, затем программа
+ждёт новых записей:
+
+```text
+[12:01:07] ERROR  db: connection reset
+```
+
+В другом терминале дописываем в файл три строки:
+
+```sh
+printf '%s\n' '[12:01:11] WARN   db: retry 1/3' \
+              '[12:01:12] ERROR  db: retry 2/3' \
+              '[12:01:13] INFO   db: retry succeeded' >> /tmp/app.log
+```
+
+В первом терминале появляется новая подходящая строка; после Ctrl+C печатается
+сводка:
+
+```text
+[12:01:07] ERROR  db: connection reset
+[12:01:12] ERROR  db: retry 2/3
+^C
+lines=8 shown=2 hidden=6 reopened=0
+```
+
+Тот же файл без слежения (программа завершается сама, код возврата 0, файл
+`src/sample.log` только читается):
+
+```sh
+/tmp/logwatch src/sample.log --level ERROR --no-color
+```
+
+```text
+[12:01:07] ERROR  db: connection reset
+lines=5 shown=1 hidden=4 reopened=0
+```
+
+В Windows те же действия выполняются так:
+
+```powershell
+Copy-Item src\sample.log "$env:TEMP\app.log"
+& "$env:TEMP\logwatch.exe" "$env:TEMP\app.log" --level ERROR --follow --no-color
+# во втором окне:
+Add-Content "$env:TEMP\app.log" '[12:01:11] WARN   db: retry 1/3', '[12:01:12] ERROR  db: retry 2/3', '[12:01:13] INFO   db: retry succeeded'
+```
+
+При ротации (файл заменён или усечён) программа переоткрывает его и продолжает
+чтение с начала, увеличивая счётчик `reopened` в итоговой сводке. `--no-color`
+использован только для наглядности примеров: без него названия уровней
+подсвечиваются ANSI-кодами.
+
+> Примечание: вывод выше — **ожидаемый**. На машине, где готовилась работа,
+> компилятор Swift не установлен (`Get-Command swift` ничего не находит), а
+> установка запрещена условиями задания, поэтому фактический прогон не
+> выполнялся.

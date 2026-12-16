@@ -45,3 +45,81 @@ threads=4 time=0.21s speedup=3.38
 ## Что демонстрирует
 
 Параллельную редукцию с нетривиальной операцией слияния, лёгкие потоки GHC, обмен результатами через `MVar`, строгость вычислений.
+
+## Сборка и запуск
+
+Требования: GHC 8.4 или новее (`base` >= 4.11, используется `GHC.Clock.getMonotonicTime`). Сторонние пакеты не нужны — только `base`.
+
+Windows (PowerShell), из папки задачи:
+
+```
+ghc -O2 -threaded -with-rtsopts=-N -outputdir "$env:TEMP\arrstat-build" -o arrstat.exe src\Main.hs
+.\arrstat.exe data.txt 4
+```
+
+Linux / macOS:
+
+```
+ghc -O2 -threaded -with-rtsopts=-N -outputdir /tmp/arrstat-build -o arrstat src/Main.hs
+./arrstat data.txt 4
+```
+
+Флаги `-threaded -with-rtsopts=-N` нужны для реального распараллеливания: без них `forkIO` работает, но все лёгкие потоки выполняются на одном ядре и ускорения не будет. Каталог `-outputdir` указан вне репозитория, чтобы не оставлять в нём `*.o` / `*.hi`.
+
+Быстрая проверка без компиляции (медленнее, без параллельного ускорения):
+
+```
+runghc src/Main.hs src/sample.txt 4
+```
+
+Форматы запуска:
+
+```
+arrstat <файл> <потоки>
+arrstat --gen <N> <seed> [потоки]     # потоки по умолчанию 4
+```
+
+`--gen` создаёт детерминированный массив из `N` значений `0..9` (один и тот же `seed` даёт один и тот же массив). `src/sample.txt` — небольшой файл-пример на 60 чисел (одно число в строке). Пустой массив печатает `best: none` и `match=yes`; при `n < threads` число блоков уменьшается до `n`; `threads <= 0` и нецелые аргументы дают код возврата 2, ошибки чтения файла и разбора чисел — код 1.
+
+## Пример запуска
+
+Запуск на массиве из постановки (`data.txt`, 1 000 000 чисел), 4 потока:
+
+```
+$ ./arrstat data.txt 4
+n=1000000 threads=4
+best: value=7 length=1284 start=412903
+sequential: value=7 length=1284 start=412903 match=yes
+threads=1 time=0.71s speedup=1.00
+threads=2 time=0.37s speedup=1.92
+threads=4 time=0.21s speedup=3.38
+threads=8 time=0.18s speedup=3.94
+```
+
+Время зависит от машины и числа ядер; программа печатает замеры для 1, 2, 4 и 8 потоков, ускорение считается относительно одного потока.
+
+Тот же массив можно получить без файла — детерминированная генерация (`--gen 1000000 42 4`):
+
+```
+$ ./arrstat --gen 1000000 42 4
+n=1000000 threads=4
+best: value=1 length=7 start=585462
+sequential: value=1 length=7 start=585462 match=yes
+threads=1 time=0.03s speedup=1.00
+threads=2 time=0.02s speedup=1.50
+threads=4 time=0.01s speedup=3.00
+threads=8 time=0.02s speedup=1.50
+```
+
+Строки `n=...`, `best: ...`, `sequential: ... match=yes` здесь — точный ожидаемый результат для этого seed; значения `time`/`speedup` условны (зависят от машины).
+
+Проверка слияния на границе блоков — `src/sample.txt`, 4 потока: серия из шести семёрок занимает элементы 12..17 и пересекает границу между блоками 0..14 и 15..29.
+
+```
+$ ./arrstat src/sample.txt 4
+n=60 threads=4
+best: value=7 length=6 start=12
+sequential: value=7 length=6 start=12 match=yes
+```
+
+Вывод ожидаемый: GHC в среде подготовки не установлен, поэтому сборка и запуск не выполнялись. Код рассчитан на GHC 8.4+; алгоритм (разбиение, слияние, склейка серий на стыке) отдельно проверен независимой эталонной реализацией на 21 000 случайных и граничных массивах.

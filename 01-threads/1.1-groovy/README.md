@@ -58,3 +58,68 @@ threads=8 time=0.34s speedup=5.35 checksum=3ac71d02
 ## Что демонстрирует
 
 Декомпозицию по данным, пул потоков и сбор результатов, детерминированность при параллельных вычислениях, отсечение вариантов в горячем цикле.
+
+## Сборка и запуск
+
+Требования: Groovy 2.4+ (код совместим с Groovy 3.x и 4.x) и JDK 8+; сторонние
+библиотеки и GPars не нужны. Проверка установки: `groovy --version`.
+
+Интерпретация — основной способ (интерфейс `run.sh <параметры> <станции> <выход>`):
+
+```powershell
+groovy .\src\DistanceMap.groovy .\src\params.txt .\src\stations.txt "$env:TEMP\map.pgm"
+```
+
+С флагом `--csv` рядом с картой появится `nearest.csv` — по строке на клетку:
+`x y station_id distance`, где `x`, `y` — координаты центра клетки:
+
+```powershell
+groovy .\src\DistanceMap.groovy .\src\params.txt .\src\stations.txt "$env:TEMP\map.pgm" --csv
+```
+
+Компиляция и запуск скомпилированного скрипта:
+
+```powershell
+groovyc -d "$env:TEMP\nl-1.1-classes" .\src\DistanceMap.groovy
+java -cp "$env:TEMP\nl-1.1-classes;$env:GROOVY_HOME\lib\*" DistanceMap .\src\params.txt .\src\stations.txt "$env:TEMP\map.pgm"
+```
+
+Переменная `GROOVY_HOME` должна указывать на каталог установки Groovy; если она не
+задана, добавьте в classpath путь к `groovy-*.jar` (или `groovy-all-*.jar`).
+В Linux/macOS команды те же, но пути разделяются `/`, вместо `$env:TEMP` используется
+`/tmp`, а разделитель classpath — `:` (и вместо `.\src\...` — `./src/...`).
+
+Коды возврата: 0 — успех, 2 — ошибка аргументов, 1 — некорректные входные данные
+или ошибка ввода-вывода.
+
+## Пример запуска
+
+```powershell
+groovy .\src\DistanceMap.groovy .\src\params.txt .\src\stations.txt "$env:TEMP\map.pgm"
+```
+
+Groovy в PATH отсутствует, поэтому фактический запуск выполнен уже установленным
+Groovy 4.0.33 (`groovy-eclipse-batch` из расширения Gradle для VS Code) на JDK 21:
+
+```powershell
+java -cp groovy-eclipse-batch-4.0.33-02.jar groovy.ui.GroovyMain .\src\DistanceMap.groovy .\src\params.txt .\src\stations.txt "$env:TEMP\map.pgm" --csv
+```
+
+Фактический вывод (времена зависят от машины; контрольная сумма и CSV стабильны):
+
+```
+stations=3 grid=640x480 threads=4
+threads=1 time=0.15s speedup=1.00 checksum=b77c335f
+threads=2 time=0.07s speedup=2.02 checksum=b77c335f
+threads=4 time=0.05s speedup=3.08 checksum=b77c335f
+threads=8 time=0.05s speedup=2.93 checksum=b77c335f
+```
+
+`map.pgm` — 640×480 в формате P5 (307215 байт: 15-байтный заголовок и 307200 пикселей).
+С флагом `--csv` файл `nearest.csv` содержит 307200 строк и начинается строками:
+
+```
+0.078125 0.104167 1 41.784931
+0.234375 0.104167 1 41.738748
+0.390625 0.104167 1 41.693099
+```

@@ -57,3 +57,58 @@ chain: 1-2 2-3 3-4
 ## Что демонстрирует
 
 Рекурсивный перебор с возвратом, отсечение ветвей, работу с массивами и структурами в Objective-C, оценку сложности перебора.
+
+## Сборка и запуск
+
+Требования: Objective-C 2.0 (clang 10+ или Apple clang из Xcode Command Line Tools), включённый ARC, Foundation; сторонние пакеты не нужны.
+
+Сборка на macOS (из каталога задачи):
+```sh
+clang -fobjc-arc -O2 -Wall -Wextra -o /tmp/domino src/main.m -framework Foundation
+```
+
+Сборка на Linux с GNUstep (libobjc2 + gnustep-base):
+```sh
+clang -fobjc-arc -O2 -Wall -Wextra -o /tmp/domino src/main.m $(gnustep-config --objc-flags) -lgnustep-base -lobjc
+```
+
+Запуск с аргументами командной строки:
+```sh
+/tmp/domino 6 1 2 2 3 3 4 4 5 5 1 1 3
+```
+
+Запуск с файлом `dominoes.txt` в текущем каталоге (готовый пример лежит в `src/`):
+```sh
+cd src
+/tmp/domino
+```
+
+Коды возврата: `0` — успех; `1` — не удалось прочитать `dominoes.txt`; `2` — ошибка входных данных (нечисло, отрицательный или слишком большой счётчик, точек вне `0..6`, лишние или недостающие значения); `5` — не прошла самопроверка цепочки.
+
+## Пример запуска
+
+```sh
+$ /tmp/domino 6 1 2 2 3 3 4 4 5 5 1 1 3
+tiles=6
+best_length=6
+chain: 1-2 2-3 3-4 4-5 5-1 1-3
+nodes=19
+branches_cut=13
+valid=yes
+```
+
+Режим файла (`cd src && /tmp/domino`) даёт тот же вывод. Второй набор из постановки:
+
+```sh
+$ /tmp/domino 4 1 2 2 3 3 4 5 6
+tiles=4
+best_length=3
+chain: 1-2 2-3 3-4
+nodes=15
+branches_cut=0
+valid=yes
+```
+
+Запуск не выполнялся: в среде, где готовилось решение, отсутствуют Objective-C runtime и Foundation (есть clang без libobjc и заголовков Foundation, а MSYS2 gcc собран без фронтенда Objective-C), установка запрещена. Вывод приведён как ожидаемый: разбор входа, сам алгоритм, статистика и формат строк проверены эквивалентной пошаговой моделью, а синтаксис и типы `src/main.m` — через `clang -fsyntax-only -fobjc-arc` с минимальными заглушками Foundation.
+
+Значения `nodes` и `branches_cut` зависят от порядка перебора и деталей отсечения, поэтому в примере постановки они отличаются.

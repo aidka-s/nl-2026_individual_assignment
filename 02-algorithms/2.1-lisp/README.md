@@ -49,3 +49,71 @@ subproblems=14
 ## Что демонстрирует
 
 Рекурсию с мемоизацией, разбиение задачи на подзадачи, восстановление плана решения, оценку сложности.
+
+## Сборка и запуск
+
+Требования: SBCL 2.0 или новее (используется только стандарт ANSI Common Lisp, поэтому подойдут
+также CLISP, ECL, CCL). Сторонние библиотеки не нужны.
+
+Отдельная сборка не требуется: SBCL компилирует файл при загрузке. Проверка компиляции
+(fasl-файл пишется во временный каталог, в репозитории артефактов не остаётся):
+
+```sh
+sbcl --non-interactive --eval '(compile-file "src/main.lisp" :output-file (format nil "~a/main-2.1.fasl" (or (sb-ext:posix-getenv "TEMP") "/tmp")))'
+```
+
+Запуск из каталога задачи (вход — одна строка `rectangle <ширина> <высота>` на stdin):
+
+```sh
+sbcl --noinform --non-interactive --script src/main.lisp < src/example-input.txt
+```
+
+```sh
+echo "rectangle 5 6" | sbcl --noinform --non-interactive --script src/main.lisp
+```
+
+То же в Windows PowerShell:
+
+```powershell
+Get-Content src\example-input.txt | sbcl --noinform --non-interactive --script src\main.lisp
+```
+
+Коды возврата: `0` — успех, `1` — ошибка ввода (диагностика и строка `usage` выводятся в stderr).
+Проверяются формат команды, число полей, имя команды и положительность обеих сторон.
+
+## Пример запуска
+
+Команда:
+
+```sh
+sbcl --noinform --non-interactive --script src/main.lisp < src/example-input.txt
+```
+
+Ожидаемый вывод для `src/example-input.txt` (строка `rectangle 5 6`):
+
+```
+rectangle 5x6
+squares=5
+  (3x3) at (0,0)
+  (3x3) at (0,3)
+  (2x2) at (3,0)
+  (2x2) at (3,2)
+  (2x2) at (3,4)
+area=30 area_squares=30 ok=yes
+subproblems=14
+```
+
+Ошибка ввода (код возврата 1):
+
+```
+$ echo "rectangle 5 0" | sbcl --noinform --non-interactive --script src/main.lisp
+error: height must be a positive integer, got "0"
+usage: rectangle <width> <height>
+```
+
+Запуск не выполнялся: в среде подготовки SBCL (как и другие реализации Common Lisp) не установлен,
+а установка запрещена условиями задачи. Приведённый вывод — ожидаемый: он сверен с независимой
+реализацией той же рекурсии (минимум 5 квадратов, 15 мемоизированных прямоугольников, из них
+14 подзадач без исходного), код проверен на баланс скобок, ASCII-чистоту и соответствие
+сигнатурам стандартных функций (`gethash`, `hash-table-count`, `parse-integer`, `read-line`,
+`destructuring-bind`, `sb-ext:exit`), но фактическая компиляция не производилась.

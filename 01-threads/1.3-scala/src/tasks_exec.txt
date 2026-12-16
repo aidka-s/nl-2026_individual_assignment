@@ -1,0 +1,5 @@
+# демонстрация --exec: две успешные задачи, одна упавшая и одна пропущенная
+name: echo-a, deps: , cmd: echo task-a
+name: echo-b, deps: , cmd: echo task-b
+name: fail-demo, deps: echo-a, cmd: exit 1
+name: after-fail, deps: fail-demo, cmd: echo never

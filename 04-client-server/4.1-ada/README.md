@@ -54,3 +54,125 @@ TALLY                   -> pizza 1 pasta 1 TOTAL 2
 ## Что демонстрирует
 
 Сокеты, задачи Ada и рандеву, защищённые объекты, текстовый протокол и обработку ошибок, журналирование сервера.
+
+## Сборка и запуск
+
+Нужен компилятор Ada с поддержкой Ada 2012 — подойдёт стандартная поставка GNAT
+(GNAT FSF, GNAT Community или `gnat`/`gnatmake` из репозитория дистрибутива).
+Проверено на GNATMAKE 6.3.0 (MinGW, Windows). Сторонние библиотеки не нужны:
+используются только `GNAT.Sockets`, задачи Ada, `protected type` и `Ada.Text_IO`
+из штатной поставки.
+
+Сборка из каталога `src`:
+
+```
+cd src
+gnatmake votesrv.adb
+```
+
+Чтобы не оставлять в репозитории объектные файлы (`*.o`, `*.ali`) и исполняемый файл:
+
+```
+cd src
+gnatmake -D %TEMP%\votesrv-obj -o %TEMP%\votesrv.exe votesrv.adb   :: Windows
+gnatmake -D /tmp/votesrv-obj -o /tmp/votesrv votesrv.adb           # Linux/macOS
+```
+
+Запуск:
+
+```
+votesrv <порт> <файл журнала>
+votesrv 9090 votes.log
+```
+
+Сервер слушает `0.0.0.0:<порт>` и работает до Ctrl+C (штатной команды остановки
+в протоколе нет, `QUIT` завершает только текущее соединение). Журнал дописывается
+в конец файла; если файла нет, он создаётся.
+
+Ограничения и параметры:
+
+| что | значение |
+|---|---|
+| порт | 1..65535, иначе `usage` и код возврата 1 |
+| одновременных соединений | 32 (пул задач, каждая обслуживает одно соединение) |
+| идентификаторов / вариантов | 4096 / 16 |
+| длина `id` и варианта | до 32 символов |
+| длина строки запроса | до 1024 символов |
+| токен команды `RESET` | `ADMIN` (константа `Admin_Token` в `votesrv.adb`) |
+
+Коды возврата: 0 — штатное завершение, 1 — неверные аргументы или журнал
+не открылся.
+
+```
+$ votesrv
+usage: votesrv <port> <log file>
+$ votesrv abc votes.log
+votesrv: invalid port 'abc'
+usage: votesrv <port> <log file>
+```
+
+## Пример запуска
+
+Терминал 1:
+
+```
+$ votesrv 9090 votes.log
+votesrv: listening on port 9090
+```
+
+Терминал 2 — сеанс из постановки:
+
+```
+$ nc localhost 9090
+VOTE alice pizza
+OK 1
+VOTE alice pasta
+ERR duplicate vote
+VOTE bob pasta
+OK 2
+TALLY
+pizza 1 pasta 1 TOTAL 2
+QUIT
+BYE
+```
+
+Консоль сервера при этом:
+
+```
+connect: 127.0.0.1:54732
+disconnect: 127.0.0.1:54732
+```
+
+Содержимое `votes.log` после этого сеанса:
+
+```
+2026-12-16 00:37:24 | server started on port 9090
+2026-12-16 00:37:25 127.0.0.1:54732 | connect
+2026-12-16 00:37:25 127.0.0.1:54732 | VOTE alice pizza -> OK 1
+2026-12-16 00:37:25 127.0.0.1:54732 | VOTE alice pasta -> ERR duplicate vote
+2026-12-16 00:37:25 127.0.0.1:54732 | VOTE bob pasta -> OK 2
+2026-12-16 00:37:25 127.0.0.1:54732 | TALLY -> pizza 1 pasta 1 TOTAL 2
+2026-12-16 00:37:25 127.0.0.1:54732 | QUIT -> BYE
+2026-12-16 00:37:25 127.0.0.1:54732 | disconnect
+```
+
+Некорректные команды не закрывают соединение:
+
+```
+HELLO
+ERR unknown command
+VOTE carol
+ERR expected VOTE <id> <variant>
+RESET wrong
+ERR bad reset token
+TALLY
+pizza 1 pasta 1 TOTAL 2
+RESET ADMIN
+OK
+TALLY
+TOTAL 0
+```
+
+Вывод выше — фактический, получен при запуске собранной программы на GNAT 6.3.0.
+Время в журнале — системное время машины; номер порта клиента и время в вашем
+запуске будут другими.
