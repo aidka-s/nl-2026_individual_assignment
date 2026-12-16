@@ -20,7 +20,11 @@ start(PortArg, RulesFile) :-
     ),
     (   load_rules(RulesFile) -> serve(Port) ; halt(1) ).
 parse_port(Arg, Port) :-
-    term_to_atom(Arg, Atom), catch(atom_number(Atom, Port), _, fail),
+    (   integer(Arg)
+    ->  Port = Arg
+    ;   atom_codes(Arg, Codes),
+        catch(number_codes(Port, Codes), _, fail)
+    ),
     integer(Port), Port > 0, Port < 65536.
 %  Загрузка и проверка базы правил
 load_rules(File) :-
@@ -172,8 +176,14 @@ answer_question(Sess, Sock, Answer, Args) :-
     ;   protocol_error(Sess, Sock, "usage: YES <id> or NO <id>", [])
     ).
 parse_question_id(Arg, Number) :-
-    ( atom(Arg) -> Atom = Arg ; atom_string(Atom, Arg) ),
-    catch(atom_number(Atom, Number), _, fail), integer(Number).
+    (   integer(Arg)
+    ->  Number = Arg
+    ;   atom(Arg)
+    ->  atom_codes(Arg, Codes),
+        catch(number_codes(Number, Codes), _, fail)
+    ;   protocol_error(none, none, "question id must be a number", [])
+    ),
+    integer(Number).
 check_answer(Sess, Sock, Answer, Number) :-
     (   \+ sess_active(Sess)
     ->  protocol_error(Sess, Sock, "no active consultation; send START first", [])
@@ -199,27 +209,53 @@ protocol_error(Sess, Sock, Format, Args) :-
     format(string(Msg), Format, Args), format(string(Line), "ERROR ~s", [Msg]),
     send_line(Sess, Sock, Line).
 send_line(Sess, Sock, Text) :-
-    format(string(Out), "~s~n", [Text]), catch(socket_send(Sock, Out), _, true),
+    format(string(Out), "~s~n", [Text]), catch(stream_send(Sock, Out), _, true),
     log_event(Sess, '<<', Text).
+%  Потоки ввода-вывода сокета открываются один раз на соединение
+:- dynamic client_stream/3.
+
+client_streams(Sock, In, Out) :-
+    (   client_stream(Sock, In0, Out0)
+    ->  In = In0, Out = Out0
+    ;   tcp_open_socket(Sock, In, Out),
+        assertz(client_stream(Sock, In, Out))
+    ).
+
+stream_send(Sock, Text) :-
+    client_streams(Sock, _, Out), write(Out, Text), flush_output(Out).
+
+stream_recv(Sock, Text) :-
+    client_streams(Sock, In, _),
+    read_line_to_string(In, Line),
+    Line \== end_of_file,
+    string_concat(Line, "\n", Text).
+
+close_client(Sock) :-
+    (   retract(client_stream(Sock, In, Out))
+    ->  catch(close(In), _, true), catch(close(Out), _, true)
+    ;   true
+    ),
+    catch(tcp_close_socket(Sock), _, true).
 %  Сервер: приём соединений; каждый клиент обслуживается своим потоком
 serve(Port) :-
-    catch(( socket_create(inet, Server), bind_server(Server, Port), socket_listen(Server, 5) ),
+    catch(( socket_create(Server, []), bind_server(Server, Port), tcp_listen(Server, 5) ),
           Error,
           ( print_message(error, Error),
             format(user_error, "expert: cannot listen on port ~w~n", [Port]), halt(1) )),
     format("expert: listening on port ~w~n", [Port]), flush_output, accept_loop(Server).
 bind_server(Server, Port) :-
-    ( catch(socket_bind(Server, Port), _, fail) -> true ; socket_bind(Server, '0.0.0.0':Port) ).
+    ( catch(tcp_bind(Server, '0.0.0.0':Port), _, fail) -> true
+    ; catch(tcp_bind(Server, Port), _, fail) ).
 accept_loop(Server) :-
-    socket_accept(Server, Client),
+    tcp_accept(Server, Client, _Peer),
     catch(thread_create(serve_client(Client), _, [detached(true)]), Error,
-          ( print_message(error, Error), catch(socket_close(Client), _, true) )),
+          ( print_message(error, Error), catch(close_client(Client), _, true) )),
     accept_loop(Server).
 serve_client(Client) :-
     setup_call_cleanup(true,
         catch(serve_connection(Client), Error,
               ( Error == connection_done -> true ; print_message(error, Error) )),
-        catch(socket_close(Client), _, true)).
+        catch(close_client(Client), _, true)).
 read_line(Sock, Buffer, Line, Rest) :-
     (   sub_string(Buffer, Before, 1, _, "\n")
     ->  sub_string(Buffer, 0, Before, _, Line0), After is Before + 1,
@@ -227,7 +263,7 @@ read_line(Sock, Buffer, Line, Rest) :-
     ;   recv_chunk(Sock, More), string_concat(Buffer, More, Buffer1),
         read_line(Sock, Buffer1, Line, Rest) ).
 recv_chunk(Sock, Text) :-
-    catch(socket_recv(Sock, Raw), _, fail), socket_text(Raw, Text), Text \== "".
+    catch(stream_recv(Sock, Raw), _, fail), socket_text(Raw, Text), Text \== "".
 socket_text(Raw, Text) :-
     ( string(Raw) -> Text = Raw ; is_list(Raw) -> string_codes(Text, Raw) ;
       atom(Raw) -> atom_string(Raw, Text) ; Text = "" ).

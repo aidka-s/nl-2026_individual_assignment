@@ -94,7 +94,7 @@ final class LineReader {
                 return false;
             }
             ptrdiff_t n;
-            try n = sock.recv(cast(void[]) buf[end .. $], SocketFlags.NONE);
+            try n = sock.receive(cast(void[]) buf[end .. $], SocketFlags.NONE);
             catch (Exception) return false;
             if (n <= 0) { eof = true; continue; }
             end += cast(size_t) n;

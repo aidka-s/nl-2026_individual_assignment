@@ -78,6 +78,16 @@ echo "rectangle 5 6" | sbcl --noinform --non-interactive --script src/main.lisp
 Get-Content src\example-input.txt | sbcl --noinform --non-interactive --script src\main.lisp
 ```
 
+То же через Clozure CL (CCL), если SBCL нет:
+
+```sh
+ccl --batch --quiet --load src/main.lisp < src/example-input.txt
+```
+
+```powershell
+Get-Content src\example-input.txt | C:\path\to\wx86cl64.exe --batch --quiet --load src\main.lisp
+```
+
 Коды возврата: `0` — успех, `1` — ошибка ввода (диагностика и строка `usage` выводятся в stderr).
 Проверяются формат команды, число полей, имя команды и положительность обеих сторон.
 
@@ -111,9 +121,7 @@ error: height must be a positive integer, got "0"
 usage: rectangle <width> <height>
 ```
 
-Запуск не выполнялся: в среде подготовки SBCL (как и другие реализации Common Lisp) не установлен,
-а установка запрещена условиями задачи. Приведённый вывод — ожидаемый: он сверен с независимой
-реализацией той же рекурсии (минимум 5 квадратов, 15 мемоизированных прямоугольников, из них
-14 подзадач без исходного), код проверен на баланс скобок, ASCII-чистоту и соответствие
-сигнатурам стандартных функций (`gethash`, `hash-table-count`, `parse-integer`, `read-line`,
-`destructuring-bind`, `sb-ext:exit`), но фактическая компиляция не производилась.
+Запуск проверен на Clozure CL 1.14 (Windows x64): файл загружается без предупреждений,
+вывод для `rectangle 5 6` совпадает с приведённым выше, код возврата 0. Для SBCL требуется
+отдельная проверка — программа использует только стандартные функции, реализации `exit`
+разведены условной компиляцией `#+sbcl` / `#+ccl` / `#+clisp` / `#+ecl` / `#+abcl`.

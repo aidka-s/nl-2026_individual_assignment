@@ -135,7 +135,7 @@
 ;;; Input handling
 ;;; ------------------------------------------------------------------
 
-(defun whitespacep (character)
+(defun space-char-p (character)
   (member character '(#\Space #\Tab #\Return #\Linefeed #\Page) :test #'char=))
 
 (defun tokenize (line)
@@ -144,7 +144,7 @@
         (start nil))
     (loop for i from 0 below (length line)
           for character = (char line i)
-          do (if (whitespacep character)
+          do (if (space-char-p character)
                  (progn
                    (when start
                      (push (subseq line start i) tokens)

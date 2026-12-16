@@ -80,7 +80,7 @@ final class Conn
             ubyte[1] ch;
             ptrdiff_t n;
             try
-                n = sock.recv(cast(void[]) ch[], SocketFlags.NONE);
+                n = sock.receive(cast(void[]) ch[], SocketFlags.NONE);
             catch (Exception)
                 return null;
             if (n <= 0)
