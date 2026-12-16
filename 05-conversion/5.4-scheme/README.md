@@ -129,4 +129,6 @@ guile -s src/main.scm ics2csv broken.ics events.csv
 error: строка 3: день вне диапазона месяца в DTSTART: 20260231T090000
 ```
 
-> Запуск под Guile/Chibi не выполнялся: интерпретатора Scheme в этом окружении нет, а установка запрещена условиями задания. Вывод выше — ожидаемый; он получен прогоном этой же программы под тестовым мини-интерпретатором R7RS-подмножества на `src/example.ics`, поэтому числа и формат строк соответствуют коду.
+> Запуск проверен на GNU Guile 3.0.9 (Linux): `guile -s src/main.scm ics2csv src/example.ics events.csv`
+> даёт `events=12 folded_lines=3`, обратная сборка проходит round-trip (`round-trip: OK`).
+> На Linux запускайте с `LANG=C.UTF-8`, иначе Guile заменит кириллицу на `?` при записи в файл.

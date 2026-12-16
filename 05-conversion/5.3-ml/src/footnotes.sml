@@ -23,10 +23,13 @@ fun findFrom (s, sub, i) =
   else if String.substring (s, i, size sub) = sub then SOME i
   else findFrom (s, sub, i + 1)
 
-fun trimLeft s = String.implode (List.dropWhile Char.isSpace (String.explode s))
+fun dropWhile p [] = []
+  | dropWhile p (x :: xs) = if p x then dropWhile p xs else x :: xs
+
+fun trimLeft s = String.implode (dropWhile Char.isSpace (String.explode s))
 
 fun trimRight s =
-  String.implode (List.rev (List.dropWhile Char.isSpace (List.rev (String.explode s))))
+  String.implode (List.rev (dropWhile Char.isSpace (List.rev (String.explode s))))
 
 fun trim s = trimLeft (trimRight s)
 
