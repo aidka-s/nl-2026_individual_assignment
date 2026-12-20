@@ -138,6 +138,13 @@
 (defun space-char-p (character)
   (member character '(#\Space #\Tab #\Return #\Linefeed #\Page) :test #'char=))
 
+(defun strip-bom (line)
+  "Drop a leading byte-order mark: PowerShell добавляет его при передаче через конвейер."
+  (string-left-trim (list #\Space #\Tab #\Return #\Linefeed #\Page
+                          (code-char 239) (code-char 187) (code-char 191)
+                          (code-char #xFEFF))
+                    line))
+
 (defun tokenize (line)
   "Split LINE into whitespace separated tokens."
   (let ((tokens '())
@@ -183,7 +190,7 @@
     (cond ((null line)
            (fail "no input, expected: rectangle <width> <height>"))
           (t
-           (let ((tokens (tokenize line)))
+           (let ((tokens (tokenize (strip-bom line))))
              (cond ((null tokens)
                     (fail "empty input line, expected: rectangle <width> <height>"))
                    ((/= (length tokens) 3)
