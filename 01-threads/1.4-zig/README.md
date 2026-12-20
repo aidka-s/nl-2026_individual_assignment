@@ -61,8 +61,19 @@ Zig эти API устроены иначе, поэтому собирать ну
 ```
 zig version                            # ожидается 0.17.x
 cd 01-threads/1.4-zig
+
+# кэш Zig держим рядом с задачей: по умолчанию он лезет в %LOCALAPPDATA%\zig,
+# а туда на некоторых машинах нет доступа (AccessDenied при сборке)
+$env:ZIG_GLOBAL_CACHE_DIR = "$PWD\.zig-global"
+$env:ZIG_LOCAL_CACHE_DIR  = "$PWD\.zig-cache"
+
 zig build-exe src/main.zig -O Debug    # Windows: main.exe, Linux/macOS: main
 ```
+
+Каталоги `.zig-cache` и `.zig-global` перечислены в `.gitignore`, в репозиторий
+они не попадут. Без этих переменных сборка падает с `failed to create output
+directory ... AccessDenied` — это ограничение прав на `%LOCALAPPDATA%\zig`,
+а не ошибка в программе.
 
 Запуск:
 

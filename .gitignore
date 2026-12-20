@@ -13,3 +13,5 @@ out/
 build/
 target/
 .scala-build/
+.zig-cache/
+.zig-global/
