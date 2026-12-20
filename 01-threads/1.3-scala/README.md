@@ -60,40 +60,44 @@ threads=2 total_time=500ms sequential=750ms speedup=1.50
 Требования:
 
 - JDK 11 или новее (`java`, `javac` в `PATH`);
-- Scala 2.13 или 3.x — достаточно штатных `scalac` и `scala`; sbt, gradle и сторонние библиотеки не нужны;
+- Scala 2.13 или 3.x — достаточно штатного `scalac`; sbt, gradle и сторонние библиотеки не нужны;
 - единственный исходник — `src/BuildScheduler.scala` (рядом лежат только текстовые примеры `tasks*.txt`).
 
-Классы компиляции пишутся во временный каталог **вне** репозитория, чтобы не засорять его артефактами. Команды выполняются из каталога `01-threads/1.3-scala`.
+Классы компиляции пишутся в подкаталог `out` (он в `.gitignore`, в git не попадёт).
+Команды выполняются из каталога `01-threads/1.3-scala`.
 
 Windows (PowerShell):
 
 ```powershell
-$out = Join-Path $env:TEMP "scala-build-1.3"
-New-Item -ItemType Directory -Force -Path $out | Out-Null
-scalac -d "$out" src\BuildScheduler.scala
+mkdir out -Force
+scalac -d out src\BuildScheduler.scala
 
 # запуск (первый аргумент — всегда слово build)
-scala -cp "$out" BuildScheduler build src\tasks.txt 2
-scala -cp "$out" BuildScheduler build src\tasks_exec.txt 2 --exec
-scala -cp "$out" BuildScheduler build src\tasks_cycle.txt 2
+java -cp "out;$env:SCALA_HOME\lib\scala.jar" BuildScheduler build src\tasks.txt 2
+java -cp "out;$env:SCALA_HOME\lib\scala.jar" BuildScheduler build src\tasks_exec.txt 2 --exec
+java -cp "out;$env:SCALA_HOME\lib\scala.jar" BuildScheduler build src\tasks_cycle.txt 2
+```
+
+`$env:SCALA_HOME` — каталог установки Scala, в нём лежит `lib/scala.jar`. Если переменная
+не задана, подставьте путь к `scala.jar` явно. Каталог `out` должен существовать до `scalac`:
+без него компилятор скажет «does not exist or is not a directory».
+
+Если установлен `scala-cli`, можно короче:
+
+```powershell
+scala-cli run src\BuildScheduler.scala -- build src\tasks.txt 2
 ```
 
 Linux/macOS:
 
 ```bash
-out=/tmp/scala-build-1.3
-mkdir -p "$out"
-scalac -d "$out" src/BuildScheduler.scala
+mkdir -p out
+scalac -d out src/BuildScheduler.scala
 
-scala -cp "$out" BuildScheduler build src/tasks.txt 2
-scala -cp "$out" BuildScheduler build src/tasks_exec.txt 2 --exec
-scala -cp "$out" BuildScheduler build src/tasks_cycle.txt 2
+java -cp "out:$SCALA_HOME/lib/scala.jar" BuildScheduler build src/tasks.txt 2
+java -cp "out:$SCALA_HOME/lib/scala.jar" BuildScheduler build src/tasks_exec.txt 2 --exec
+java -cp "out:$SCALA_HOME/lib/scala.jar" BuildScheduler build src/tasks_cycle.txt 2
 ```
-
-Интерфейс: `build <файл задач> <потоки> [--exec]`, где `потоки` — целое от 1 до 1024.
-В режиме `--exec` команда задачи выполняется через `cmd /c` (Windows) или `/bin/sh -c` (Linux/macOS), успех — код возврата 0; каждая задача обязана иметь поле `cmd:`.
-
-Коды возврата: `0` — все задачи успешны; `1` — найден цикл (сборка не начиналась); `2` — ошибка аргументов, файла или формата задачи; `3` — сборка прошла, но есть упавшие (`FAIL`) или пропущенные (`SKIP`) задачи.
 
 ## Пример запуска
 
