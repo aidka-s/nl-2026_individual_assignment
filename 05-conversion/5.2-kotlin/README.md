@@ -41,22 +41,23 @@ round-trip: OK (байты совпадают)
 
 ## Сборка и запуск
 
-Требования: JDK 17 или новее и Kotlin CLI (`kotlinc`) версии 1.9+; сторонних библиотек нет, только `kotlin-stdlib` и JDK (`java.io`, `java.nio`). Артефакт сборки лучше класть вне репозитория, чтобы не создавать в папке задачи каталоги сборки.
+Требования: JDK 17 или новее и Kotlin CLI (`kotlinc`) версии 1.9+; сторонних библиотек нет, только `kotlin-stdlib` и JDK (`java.io`, `java.nio`). Собираем в подкаталог `out` — он в `.gitignore` и в репозиторий не попадёт. Каталог `out` должен существовать до запуска `kotlinc`.
 
 Сборка и запуск (Windows, `cmd`):
 
 ```
-kotlinc src\WavCsv.kt -include-runtime -d %TEMP%\wavcsv.jar
+mkdir out -Force
+kotlinc src\WavCsv.kt -include-runtime -d out\wavcsv.jar
 
-java -jar %TEMP%\wavcsv.jar to-csv input.wav output.csv
-java -jar %TEMP%\wavcsv.jar to-wav output.csv rebuilt.wav --rate 44100 --channels 2
+java -jar out\wavcsv.jar to-csv input.wav output.csv
+java -jar out\wavcsv.jar to-wav output.csv rebuilt.wav --rate 44100 --channels 2
 ```
 
 Вариант без сборки jar (тоже Kotlin 1.9+):
 
 ```
-kotlinc src\WavCsv.kt -d %TEMP%\wavcsv-classes
-kotlin -classpath %TEMP%\wavcsv-classes WavCsvKt to-csv input.wav output.csv
+kotlinc src\WavCsv.kt -d out\wavcsv-classes
+kotlin -classpath out\wavcsv-classes WavCsvKt to-csv input.wav output.csv
 ```
 
 Интерфейс и поведение:
@@ -74,7 +75,7 @@ kotlin -classpath %TEMP%\wavcsv-classes WavCsvKt to-csv input.wav output.csv
 Для стерео 16 бит round-trip совпадает побайтово; вывод ниже — фактический.
 
 ```
-> java -jar %TEMP%\wavcsv.jar to-csv input.wav output.csv
+> java -jar out\wavcsv.jar to-csv input.wav output.csv
 input.wav: rate=44100 channels=2 bits=16 duration=3.42s samples=150822
 csv: 150823 строк (с заголовком)
 round-trip: OK (байты совпадают)
@@ -91,7 +92,7 @@ index,time,ch0,ch1
 Обратная сборка из этого CSV (150822 кадра × 2 канала × 2 байта + 44 байта заголовка = 603332 байта):
 
 ```
-> java -jar %TEMP%\wavcsv.jar to-wav output.csv rebuilt.wav --rate 44100 --channels 2
+> java -jar out\wavcsv.jar to-wav output.csv rebuilt.wav --rate 44100 --channels 2
 csv: 150823 строк (с заголовком)
 wav: rebuilt.wav rate=44100 channels=2 bits=16 samples=150822 bytes=603332
 ```
@@ -99,7 +100,7 @@ wav: rebuilt.wav rate=44100 channels=2 bits=16 samples=150822 bytes=603332
 Сверка собранного файла с исходником:
 
 ```
-> java -jar %TEMP%\wavcsv.jar to-wav output.csv rebuilt.wav --rate 44100 --source input.wav
+> java -jar out\wavcsv.jar to-wav output.csv rebuilt.wav --rate 44100 --source input.wav
 csv: 150823 строк (с заголовком)
 wav: rebuilt.wav rate=44100 channels=2 bits=16 samples=150822 bytes=603332
 round-trip: OK (байты совпадают)
@@ -108,7 +109,7 @@ round-trip: OK (байты совпадают)
 Пример ошибки формата (24 бита) и кода возврата:
 
 ```
-> java -jar %TEMP%\wavcsv.jar to-csv input24.wav out.csv
+> java -jar out\wavcsv.jar to-csv input24.wav out.csv
 error: поддерживается 8 или 16 бит, а в файле 24
 > echo %ERRORLEVEL%
 2

@@ -22,3 +22,6 @@ report.txt
 *.pgm
 *.png
 session.log
+output.txt
+restored.txt
+lossy.txt
