@@ -58,20 +58,25 @@ broker <порт> [--queue-limit 100]
 Сборка из каталога задачи:
 
 ```
-dmd -O -release -of=broker.exe src\broker.d
-dmd -O -release -of=demo.exe   src\demo.d
+mkdir out -Force
+dmd -O -release "-of=$PWD\out\broker.exe" src\broker.d
+dmd -O -release "-of=$PWD\out\demo.exe"   src\demo.d
 ```
+
+Путь к результату указывается абсолютным: DMD 2.1xx на Windows при относительном
+`-of=broker.exe` создаёт файл с пустым именем (`.exe` в текущем каталоге), поэтому
+собираем в подкаталог `out` через `$PWD`.
 
 `src\broker.d` — сам сервер. `src\demo.d` — маленький демонстрационный клиент: он
 проигрывает сценарий из постановки на двух соединениях (A подписывается, B публикует)
 и печатает обе стороны диалога; для работы сервера он не нужен.
-Файлы `broker.exe` и `demo.exe` — артефакты сборки, в репозитории они не хранятся.
+`out\` — артефакты сборки, каталог в `.gitignore`, в репозиторий не попадает.
 
 Запуск сервера:
 
 ```
-.\broker.exe 5555
-.\broker.exe 5555 --queue-limit 10
+.\out\broker.exe 5555
+.\out\broker.exe 5555 --queue-limit 10
 ```
 
 Порт обязателен (1..65535). `--queue-limit` — размер очереди на одного клиента

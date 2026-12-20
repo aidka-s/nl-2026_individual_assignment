@@ -15,3 +15,9 @@ target/
 .scala-build/
 .zig-cache/
 .zig-global/
+*.ali
+*.bex
+votes.log
+report.txt
+*.pgm
+*.png
