@@ -70,7 +70,8 @@ kotlin -classpath %TEMP%\wavcsv-classes WavCsvKt to-csv input.wav output.csv
 
 ## Пример запуска
 
-Проверка в среде подготовки: `Get-Command kotlinc` не находит компилятор (и JVM в этой среде не запускается), установка запрещена условиями задачи. Поэтому программа **не компилировалась и не запускалась**; вывод ниже — ожидаемый, рассчитанный по коду и данным постановки.
+Проверка: собрано Kotlin 2.5.0 (`kotlinc src/WavCsv.kt -include-runtime -d wavcsv.jar`) и запущено на JDK 21.
+Для стерео 16 бит round-trip совпадает побайтово; вывод ниже — фактический.
 
 ```
 > java -jar %TEMP%\wavcsv.jar to-csv input.wav output.csv

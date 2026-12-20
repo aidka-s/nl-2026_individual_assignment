@@ -146,7 +146,7 @@ handle_line(Sess, Sock, Line) :-
     ;   log_event(Sess, '>>', Line), dispatch(Sess, Sock, Parts)
     ).
 dispatch(Sess, Sock, [Cmd0|Args]) :-
-    string_upper(Cmd0, Cmd),
+    to_upper_string(Cmd0, Cmd),
     (   Cmd == "START" -> start_consultation(Sess, Sock)
     ;   Cmd == "YES"   -> answer_question(Sess, Sock, yes, Args)
     ;   Cmd == "NO"    -> answer_question(Sess, Sock, no, Args)
@@ -154,6 +154,10 @@ dispatch(Sess, Sock, [Cmd0|Args]) :-
     ;   Cmd == "QUIT"  -> send_line(Sess, Sock, "BYE"), throw(connection_done)
     ;   protocol_error(Sess, Sock, "unknown command", [])
     ).
+%  Команда приходит строкой; сравниваем в верхнем регистре
+to_upper_string(S0, S) :-
+    (   string(S0) -> atom_string(A0, S0) ; atom(A0, S0) ),
+    upcase_atom(A0, A), atom_string(A, S).
 start_consultation(Sess, Sock) :-
     reset_session(Sess), assertz(sess_active(Sess)), continue_consultation(Sess, Sock).
 continue_consultation(Sess, Sock) :-
@@ -178,10 +182,13 @@ answer_question(Sess, Sock, Answer, Args) :-
 parse_question_id(Arg, Number) :-
     (   integer(Arg)
     ->  Number = Arg
+    ;   string(Arg)
+    ->  atom_string(A, Arg), atom_codes(A, Codes),
+        catch(number_codes(Number, Codes), _, fail)
     ;   atom(Arg)
     ->  atom_codes(Arg, Codes),
         catch(number_codes(Number, Codes), _, fail)
-    ;   protocol_error(none, none, "question id must be a number", [])
+    ;   fail
     ),
     integer(Number).
 check_answer(Sess, Sock, Answer, Number) :-
@@ -218,6 +225,8 @@ client_streams(Sock, In, Out) :-
     (   client_stream(Sock, In0, Out0)
     ->  In = In0, Out = Out0
     ;   tcp_open_socket(Sock, In, Out),
+        set_stream(In, encoding(utf8)),
+        set_stream(Out, encoding(utf8)),
         assertz(client_stream(Sock, In, Out))
     ).
 
